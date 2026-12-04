@@ -7,10 +7,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.7 }
       - run: unzip -q DarkGallery.zip
-      - run: gradle -p DarkGallery :app:assembleDebug --no-daemon
+      - name: Build
+        run: |
+          set +e
+          gradle -p DarkGallery :app:assembleDebug --no-daemon > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            msg=$(grep -E "^e: |What went wrong|Execution failed|error:" -A2 build.log | head -25 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Build errors::$msg"
+          fi
+          exit $code
       - uses: actions/upload-artifact@v4
         with: { name: DarkGallery-apk, path: DarkGallery/app/build/outputs/apk/debug/app-debug.apk }
